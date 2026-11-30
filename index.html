@@ -247,6 +247,7 @@ label.opt:has(input:checked){border:2px solid var(--acc)}
 .hchips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 6px}.hchips button{padding:7px 11px;font-size:13.5px;border-radius:99px}.hchips button.on{background:var(--acc);color:var(--accx);border-color:transparent;font-weight:700}
 #mensbox{margin:4px 0 14px}.mdia{display:flex;align-items:center;gap:8px;background:var(--card,#fffaf3);border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
 .mdia button{width:44px;height:44px;border-radius:10px;font-size:20px;padding:0;flex:none}.mdia div{flex:1;text-align:center}.mdia b{display:block;font-size:16px}.mdia small{color:var(--mut);font-size:13px}
+.msub{display:flex;gap:6px;margin-bottom:10px}.msub button{flex:1;padding:11px;border-radius:12px;font-weight:700;font-size:14px}.msub button.on{background:var(--ink,#2b2118);color:var(--bg,#fff);border-color:transparent}
 .mcnt{font-size:13px;color:var(--mut);margin:2px 2px 10px}
 .mrow{display:flex;align-items:center;gap:12px;background:var(--card,#fffaf3);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px;cursor:pointer}
 .mrow input{width:26px;height:26px;accent-color:#2e7d32;flex:none;margin:0}.mrow b{display:block;font-size:16px}.mrow small{color:var(--mut);font-size:13px}
@@ -608,6 +609,7 @@ img.av{border-radius:30%}
   </div>
   <div class="fstat" id="fstat" hidden></div>
   <div id="mensbox" hidden>
+    <div class="msub" id="msub"><button type="button" data-g="Privado" class="on">Privados</button><button type="button" data-g="MIDES">MIDES</button></div>
     <div class="mdia"><button type="button" id="mant" aria-label="Día anterior">‹</button><div><b id="mdtxt"></b><small id="mdsub"></small></div><button type="button" id="msig" aria-label="Día siguiente">›</button></div>
     <div class="mcnt" id="mcnt"></div><div id="mrows"></div>
   </div>
@@ -1425,7 +1427,7 @@ pintarTema();
 
 document.querySelectorAll("#fchips .chip[data-t]").forEach(b=>b.onclick=()=>{$("ft").value=b.dataset.t;if(filtroStat==="fuera"||filtroStat==="mens")filtroStat="";render()});
 /* ===== Mensualidad: a quién le toca hoy o le tocó ayer (según el día que entró), con casilla para tildar ===== */
-let mensDia=null,mensT={},mensCargada=false,mensGuardando=new Set();
+let mensDia=null,mensT={},mensCargada=false,mensGuardando=new Set(),mensGrupo="Privado";
 const tocaEn=(ing,y,m)=>Math.min(ing.getDate(),new Date(y,m+1,0).getDate()); // si entró un 31 y el mes tiene 30, le toca el 30
 async function cargarMens(){try{const r=await api({action:"getSheet",sheet:"Mensualidad"});if(!r||r.ok!==true)throw new Error((r&&r.error)||"respuesta inesperada");
   mensT={};(r.data||[]).forEach(o=>{const k=String(o.clave||"");if(k)mensT[k]={fila:o._fila,por:String(o.por||""),el:String(o.tildadoel||"")}});mensCargada=true;
@@ -1435,7 +1437,8 @@ function pintarMens(all){
   const y=mensDia.getFullYear(),m=mensDia.getMonth(),d=mensDia.getDate(),ay=new Date(y,m,d-1);
   $("mdtxt").textContent=DIAS_L[mensDia.getDay()]+" "+d+" de "+MESES_L[m];
   $("mdsub").textContent="Le toca a los que entraron un "+ay.getDate()+" o un "+d;
-  const L=all.filter(({i,c})=>i.tipo==="Privado"&&c.ing<ay&&(tocaEn(c.ing,y,m)===d||tocaEn(c.ing,ay.getFullYear(),ay.getMonth())===ay.getDate()))
+  document.querySelectorAll("#msub button").forEach(b=>b.classList.toggle("on",b.dataset.g===mensGrupo));
+  const L=all.filter(({i,c})=>i.tipo===mensGrupo&&c.ing<ay&&(tocaEn(c.ing,y,m)===d||tocaEn(c.ing,ay.getFullYear(),ay.getMonth())===ay.getDate()))
     .sort((a,b)=>a.c.ing-b.c.ing);
   const R=$("mrows");R.replaceChildren();let hechos=0;
   L.forEach(({i,c})=>{const mesT=tocaEn(c.ing,y,m)===d?[y,m]:[ay.getFullYear(),ay.getMonth()];
@@ -1444,8 +1447,8 @@ function pintarMens(all){
     const tx=el("div");tx.append(el("b","",i.nombre),el("small","","Entró el "+fd(c.ing)+(ok&&t.por?" · tildó "+t.por:"")));
     r.append(cb,tx,el("span","pill",i.tipo||"—"));
     cb.onchange=()=>tildarMens(clave,i,mesT,cb.checked);R.append(r)});
-  if(!L.length)R.append(el("div","mvacio",mensCargada?"Ese día no le toca a ningún privado":"Cargando…"));
-  $("mcnt").textContent=L.length?L.length+(L.length===1?" privado":" privados")+" · "+hechos+(hechos===1?" tildado":" tildados")+(isAdmin()?"":" · solo los administradores pueden tildar"):"";
+  if(!L.length)R.append(el("div","mvacio",mensCargada?"Ese día no le toca a ningún "+(mensGrupo==="MIDES"?"MIDES":"privado"):"Cargando…"));
+  $("mcnt").textContent=L.length?L.length+(mensGrupo==="MIDES"?" MIDES":(L.length===1?" privado":" privados"))+" · "+hechos+(hechos===1?" tildado":" tildados")+(isAdmin()?"":" · solo los administradores pueden tildar"):"";
 }
 async function tildarMens(clave,i,mesT,on){if(!isAdmin())return;mensGuardando.add(clave);render();
   const quien=(window.AlasInicio&&AlasInicio.nombre&&AlasInicio.nombre())||email.split("@")[0];
@@ -1453,6 +1456,7 @@ async function tildarMens(clave,i,mesT,on){if(!isAdmin())return;mensGuardando.ad
     else{const t=mensT[clave];if(t){const r=await api({action:"deleteRow",sheet:"Mensualidad",fila:t.fila,log:"Mensualidad destildada: "+i.nombre+" ("+MESES_L[mesT[1]]+")"});confirmar(r)}}
     mensGuardando.delete(clave);await cargarMens()}
   catch(e){mensGuardando.delete(clave);$("mcnt").textContent="No se pudo guardar: "+e.message;render()}}
+$("msub").addEventListener("click",e=>{const b=e.target.closest("[data-g]");if(!b)return;mensGrupo=b.dataset.g;render()});
 $("mant").onclick=()=>{mensDia=new Date(mensDia.getFullYear(),mensDia.getMonth(),mensDia.getDate()-1);render()};
 $("msig").onclick=()=>{mensDia=new Date(mensDia.getFullYear(),mensDia.getMonth(),mensDia.getDate()+1);render()};
 // Menú de la cuenta (la letra de arriba)
@@ -2419,7 +2423,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, la app se recarga sola (GitHub guarda la página hasta 10 minutos) */
-const APP_VER="20261128120500";
+const APP_VER="20261130113500";
 (async()=>{try{if(!location.protocol.startsWith("http"))return;const base=location.pathname.replace(/cuartos\/?.*$/,"");
   const v=(await fetch(base+"version.txt?x="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
   if(v&&v!==APP_VER&&sessionStorage.getItem("alas-recarga")!==v){sessionStorage.setItem("alas-recarga",v);try{if(typeof pasarSesion==="function")pasarSesion()}catch(e){}
