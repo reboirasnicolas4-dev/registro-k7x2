@@ -331,7 +331,8 @@
           if (r && r.auth === false) { colaP = false; soltar(); return; }
           if (!r || r.ok !== true) {
             var n = (it.n || 0) + 1;
-            if (n < 12) { lsSet(COLA_K, JSON.stringify(leerColaI().map(function (x) { return mismoIt(x, it) ? Object.assign({}, x, { n: n }) : x; }))); colaP = false; soltar(); clearTimeout(colaT); colaT = setTimeout(mandarColaIni, 15000); return; }
+            // no se tira nunca una marca: se reintenta hasta que entre (solo se descarta si nunca podría entrar)
+            if (!/Solo un Admin|Datos incompletos/i.test(String((r && r.error) || ""))) { lsSet(COLA_K, JSON.stringify(leerColaI().map(function (x) { return mismoIt(x, it) ? Object.assign({}, x, { n: n }) : x; }))); colaP = false; soltar(); clearTimeout(colaT); colaT = setTimeout(mandarColaIni, n < 12 ? 15000 : 60000); return; }
             try { var f = JSON.parse(lsGet("alas-med-fallidas") || "[]"); f.push({ fecha: it.fecha, toma: it.toma, nombre: it.nombre, estado: it.estado, error: String((r && r.error) || r || ""), t: Date.now() }); lsSet("alas-med-fallidas", JSON.stringify(f.slice(-50))); } catch (e) {}
             aviso("⚠ No se pudo guardar en la planilla: " + it.nombre + ". Marcala de nuevo en Internos.");
           }
@@ -341,6 +342,25 @@
     };
     paso();
   }
+  // ===== Aviso grande, en todas las apps: marcas de medicación que todavía no llegaron a la planilla =====
+  function pintarColaBar() {
+    try {
+      var l = leerColaI(), b = document.getElementById("alasColaBar");
+      var viejas = l.filter(function (x) { return Date.now() - (x.t || 0) > 120000; });
+      if (!viejas.length) { if (b) b.remove(); return; }
+      if (!b) {
+        b = document.createElement("div"); b.id = "alasColaBar"; b.setAttribute("role", "alert");
+        b.style.cssText = "position:fixed;left:8px;right:8px;bottom:10px;z-index:2147483000;background:#b91c1c;color:#fff;padding:12px 14px;border-radius:14px;font:600 15px/1.35 system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.45);text-align:center";
+        document.body.appendChild(b);
+      }
+      var enInt = false; try { enInt = typeof token !== "undefined" && !!token; } catch (e) {}
+      var sinSes = !enInt && !credInt();
+      b.textContent = "⚠ " + l.length + (l.length === 1 ? " marca" : " marcas") + " de medicación todavía sin guardar. " +
+        (sinSes ? "Tu sesión venció: entrá de nuevo con tu correo y contraseña y se guardan solas." : "Dejá la app abierta con internet hasta que desaparezca este aviso.");
+    } catch (e) {}
+  }
+  setTimeout(pintarColaBar, 2000); setInterval(pintarColaBar, 4000);
+
   if (!EN_INT) {
     setTimeout(mandarColaIni, 2500); setInterval(mandarColaIni, 30000);
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") setTimeout(mandarColaIni, 1500); });

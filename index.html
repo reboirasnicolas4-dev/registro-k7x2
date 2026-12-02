@@ -3,7 +3,7 @@
 <head>
 <script>try{var tm=localStorage.getItem("alas-tema");if(tm)document.documentElement.dataset.tema=tm}catch(e){}</script>
 <script src="bloqueo.js?v=2"></script>
-<script src="inicio.js?v=25"></script>
+<script src="inicio.js?v=26"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Internos</title>
@@ -1870,7 +1870,10 @@ async function mandarCola(){if(mandarCola.p||!token||soloCopia)return;if(!colaMi
     // Si Google contestó con un error (por ejemplo "otro proceso retuvo el candado" cuando marcan dos a la vez),
     // la marca NO se pierde: queda en la cola y se reintenta. Recién después de 12 intentos se avisa y se saca.
     if(!r||r.ok!==true){const n=(it.n||0)+1;
-      if(n<12){guardarCola(leerCola().map(x=>(x.email===it.email&&x.fecha===it.fecha&&x.key===it.key&&x.t===it.t)?Object.assign({},x,{n}):x));setTimeout(mandarCola,15000);break}
+      // Ya no se tira nunca una marca por cansancio: se reintenta hasta que entre (cada 15 s, después cada 1 min).
+      // Solo se descarta si Google dice que esa marca no puede entrar nunca (no es Admin o faltan datos).
+      const nunca=/Solo un Admin|Datos incompletos/i.test(String((r&&r.error)||""));
+      if(!nunca){guardarCola(leerCola().map(x=>(x.email===it.email&&x.fecha===it.fecha&&x.key===it.key&&x.t===it.t)?Object.assign({},x,{n}):x));setTimeout(mandarCola,n<12?15000:60000);break}
       try{const f=JSON.parse(localStorage.getItem("alas-med-fallidas")||"[]");f.push({fecha:it.fecha,toma:it.toma,nombre:it.nombre,estado:it.estado,error:String((r&&r.error)||r||""),t:Date.now()});localStorage.setItem("alas-med-fallidas",JSON.stringify(f.slice(-50)))}catch(x){}
       try{aviso("⚠ No se pudo guardar en la planilla: "+it.nombre+" ("+it.toma+" "+it.fecha.split("-").reverse().join("/")+"). Marcala de nuevo.")}catch(x){}}
     sacarDeCola(it);algo=true;
@@ -2423,7 +2426,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, la app se recarga sola (GitHub guarda la página hasta 10 minutos) */
-const APP_VER="20261130113500";
+const APP_VER="20261202190000";
 (async()=>{try{if(!location.protocol.startsWith("http"))return;const base=location.pathname.replace(/cuartos\/?.*$/,"");
   const v=(await fetch(base+"version.txt?x="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
   if(v&&v!==APP_VER&&sessionStorage.getItem("alas-recarga")!==v){sessionStorage.setItem("alas-recarga",v);try{if(typeof pasarSesion==="function")pasarSesion()}catch(e){}
