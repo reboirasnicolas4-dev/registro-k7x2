@@ -933,6 +933,9 @@ let filtroStat="", email="", pass="", role="", items=[], asc=true, cur=null, del
 const $=id=>document.getElementById(id);
 let soloCopia=false; // abierta con la copia guardada: no se edita hasta que Google conteste
 const isAdmin=()=>role==="Admin"&&!soloCopia;
+// La medicación se puede marcar aunque Google todavía no haya contestado (app abierta con la copia guardada):
+// la marca queda en el celular y se manda sola. Así nunca faltan los botones para marcar.
+const puedeMarcar=()=>role==="Admin"&&!!token;
 
 /* ===== Sesión: se guarda un código que vence a los 30 días, nunca la contraseña ===== */
 let token="";
@@ -1828,7 +1831,7 @@ async function yaVolvio(i){if(!isAdmin())return;const e=salidaHoy(i);if(!e)retur
     salioel:mismoDia?"":iso(e.d),vuelveel:mismoDia?"":iso(ayer),nosalioel:mismoDia?iso(e.d):(i.nosalio||""),horasal:i.horasal||"",salioconf:mismoDia?"":(i.salioconf||"")};
   MEALS.forEach(m=>rec[m]=i[m]||"");
   await guardarSalida(rec)}
-async function marcarLlevar(i,quitar){if(!isAdmin())return;
+async function marcarLlevar(i,quitar){if(!puedeMarcar())return;
   const meds=["desayuno","almuerzo","merienda","cena"].map(k=>String(i[k]||"").trim()).filter(Boolean).join(" · ");
   const prev=llevar.slice();
   if(quitar)llevar=llevar.filter(m=>!(String(m.id)===String(i.id)&&m.toma==="Salida"&&m.fecha===iso(hoy)));
@@ -1859,7 +1862,7 @@ async function yaEstaEnHoja(it,cache){if(it.toma==="Salida"||it.estado==="llevar
 const COLA_LOCK="alas-cola-lock",YO_COLA=Math.random().toString(36).slice(2);
 function tomarCandado(){try{const l=JSON.parse(localStorage.getItem(COLA_LOCK)||"null");if(l&&l.y!==YO_COLA&&Date.now()-l.t<90000)return false;localStorage.setItem(COLA_LOCK,JSON.stringify({y:YO_COLA,t:Date.now()}));return true}catch(x){return true}}
 function soltarCandado(){try{const l=JSON.parse(localStorage.getItem(COLA_LOCK)||"null");if(l&&l.y===YO_COLA)localStorage.removeItem(COLA_LOCK)}catch(x){}}
-async function mandarCola(){if(mandarCola.p||!token||soloCopia)return;if(!colaMia().length)return;if(!tomarCandado()){setTimeout(mandarCola,20000);return}mandarCola.p=1;let algo=false;
+async function mandarCola(){if(mandarCola.p||!token)return;if(!colaMia().length)return;if(!tomarCandado()){setTimeout(mandarCola,20000);return}mandarCola.p=1;let algo=false;
   const hojaYa={};
   try{for(const it of ordenCola(leerCola().filter(x=>x.email===email))){tomarCandado();
     // Si la planilla ya tiene esa marca igual (por ejemplo, se mandó antes pero el celular no se enteró), no se vuelve a mandar
@@ -1955,7 +1958,7 @@ function renderMed(){
   const fuera=con.filter(i=>fueraEl(i,f)),aca=con.filter(i=>!fueraEl(i,f));
   const hechas=aca.filter(i=>marcas[tomaSel+"|"+i.id]).length;
   $("mcnt").textContent=aca.length?(hechas+" de "+aca.length+" · "+(aca.length-hechas===0?"¡completo! ✔":"faltan "+(aca.length-hechas))):"Nadie toma medicación en el "+tomaSel.toLowerCase();
-  {const nt=isAdmin()?"":soloCopia?"Esperando a Google para poder marcar…":"Solo los Admin pueden marcar.";$("mnota").textContent=nt;$("mnota").hidden=!nt}
+  {const nt=puedeMarcar()?(soloCopia?"Google tarda en contestar: igual podés marcar, se guarda solo cuando conteste.":""):"Solo los Admin pueden marcar.";$("mnota").textContent=nt;$("mnota").hidden=!nt}
   $("mbar").style.width=(aca.length?Math.round(hechas/aca.length*100):0)+"%";
   const fila=i=>{
     const m=marcas[tomaSel+"|"+i.id],r=el("div","mrow"+(m?(m.estado==="Dada"?" dada":""):" falta")),t=el("div","tx");
@@ -1964,8 +1967,8 @@ function renderMed(){
     if(salePend(i)){t.append(el("em","salhoy","🚪 Sale hoy"))}
     if(m){const enCola=colaHas(fechaMed(),tomaSel+"|"+i.id);
       bt.append(el("span","est "+(m.estado==="Dada"?"ok":"no")+(enCola?" guard":""),(m.estado==="Dada"?"✓ Dada":"✗ No la tomó"+(m.motivo?": "+m.motivo:""))+" · "+(enCola?"guardando…":soloHora(m.hora)+" · "+String(m.usuario).split("@")[0])));
-      if(isAdmin()){const u=el("button","","Deshacer");u.type="button";u.onclick=()=>marcar(i,"");bt.append(u)}}
-    else if(!isAdmin()){bt.append(el("span","est","Sin marcar"))}
+      if(puedeMarcar()){const u=el("button","","Deshacer");u.type="button";u.onclick=()=>marcar(i,"");bt.append(u)}}
+    else if(!puedeMarcar()){bt.append(el("span","est","Sin marcar"))}
     else if(abiertoNo===i.id){const inp=el("input");inp.placeholder="Motivo (opcional)";inp.id="mot-"+i.id;
       const ok=el("button","d","Guardar «No la tomó»");ok.type="button";ok.onclick=()=>marcar(i,"no",inp.value.trim());
       const c=el("button","","Cancelar");c.type="button";c.onclick=()=>{abiertoNo=null;renderMed()};bt.append(inp,ok,c)}
@@ -1985,8 +1988,8 @@ function renderMed(){
   const fuera2=fuera.filter(coincide);$("mfuerah").hidden=!fuera2.length;$("mfuerap").hidden=!fuera2.length;$("mfuera").replaceChildren(...fuera2.map(i=>{const r=el("div","mrow"),t=el("div","tx");t.append(el("b","",i.nombre.trim()),el("span","",String(i[k]).trim()));r.append(avatar(i,"av"),t);
     const e=salidaActual(i,f),m=e&&llevarDe(i,e),bt=el("div","bt");
     if(m){bt.append(el("span","est ok","✓ Se la llevó · "+m.fecha.slice(8,10)+"/"+m.fecha.slice(5,7)+" · "+String(m.usuario).split("@")[0]));
-      if(isAdmin()&&m.fecha===iso(hoy)){const u=el("button","","Deshacer");u.type="button";u.onclick=()=>marcarLlevar(i,true);bt.append(u)}}
-    else if(isAdmin()){const b=el("button","p","Le di la medicación para llevar");b.type="button";b.onclick=()=>marcarLlevar(i,false);bt.append(b)}
+      if(puedeMarcar()&&m.fecha===iso(hoy)){const u=el("button","","Deshacer");u.type="button";u.onclick=()=>marcarLlevar(i,true);bt.append(u)}}
+    else if(puedeMarcar()){const b=el("button","p","Le di la medicación para llevar");b.type="button";b.onclick=()=>marcarLlevar(i,false);bt.append(b)}
     else bt.append(el("span","est","Sin marcar"));
     if(isAdmin()&&salidaHoy(i)){const v=el("button","","Ya volvió");v.type="button";v.onclick=()=>yaVolvio(i);bt.append(v)}
     r.append(bt);return r}));
@@ -2078,7 +2081,7 @@ async function fsDatos(){
   fsDatos.p=0}
 setInterval(()=>{if(document.visibilityState==="visible")fsDatos()},20000);
 async function marcar(i,estado,motivo,toma){
-  if(!isAdmin())return;toma=toma||tomaSel;
+  if(!puedeMarcar())return;toma=toma||tomaSel;
   if(diaCambio()){aviso("Cambió el día: se actualiza la app. Volvé a marcar en un momento.");try{pasarSesion()}catch(x){}setTimeout(()=>location.reload(),900);return}
   const key=toma+"|"+i.id,antes=marcas[key];abiertoNo=null;abiertoMas=null;
   if(estado)marcas[key]={toma,id:i.id,estado:estado==="dada"?"Dada":"No la tomó",motivo:motivo||"",hora:new Date().toTimeString().slice(0,5),usuario:email};else delete marcas[key];
@@ -2407,13 +2410,21 @@ try{$("em").value=localStorage.getItem("internos-email")||"";localStorage.remove
     soloCopia=true;document.documentElement.classList.remove("cargando");show("app");render();
     const am=$("amsg");am.textContent="Actualizando…";
     try{await load();soloCopia=false;guardarSesion();am.textContent="";render();if(vista==="M")renderMed()}
-    catch(e){if(!token)am.textContent="";if(token){const h=new Date(cache.t);am.textContent="Google no contesta: se ve lo guardado a las "+String(h.getHours()).padStart(2,"0")+":"+String(h.getMinutes()).padStart(2,"0")+" del "+fd(h)+". Deslizá hacia abajo para reintentar."}}
+    catch(e){if(!token)am.textContent="";if(token){const h=new Date(cache.t);am.textContent="Google no contesta: se ve lo guardado a las "+String(h.getHours()).padStart(2,"0")+":"+String(h.getMinutes()).padStart(2,"0")+" del "+fd(h)+". Se reintenta solo…";reintentarCarga()}}
     return}
   try{await load();
     if(!role)throw new Error("respuesta inesperada de la planilla");
     guardarSesion();show("app");render()}
   catch(e){if(token&&document.documentElement.classList.contains("cargando"))falloCarga("No se pudo conectar con la planilla ("+(e&&e.message||"error")+").")}
   finally{clearTimeout(trabado);document.documentElement.classList.remove("cargando")}})();
+// Si al abrir Google no contestó, se vuelve a probar solo cada 20 segundos (y al volver a la app o recuperar internet)
+function reintentarCarga(){if(reintentarCarga.t)return;
+  const prueba=async()=>{if(!soloCopia||!token){clearInterval(reintentarCarga.t);reintentarCarga.t=0;return}
+    if(prueba.p||document.visibilityState!=="visible")return;prueba.p=1;
+    try{await load();soloCopia=false;guardarSesion();$("amsg").textContent="";render();if(vista==="M")renderMed();setTimeout(mandarCola,500)}catch(e){}finally{prueba.p=0}};
+  reintentarCarga.t=setInterval(prueba,20000);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")prueba()});
+  window.addEventListener("online",()=>prueba())}
 function falloCarga(t){const m=$("lmsg");m.replaceChildren(document.createTextNode(t+" Revisá que tengas internet. "));
   const b=document.createElement("button");b.type="button";b.textContent="Reintentar";b.style.marginTop="8px";b.onclick=()=>{try{if(email&&token)sessionStorage.setItem("alas-paso",JSON.stringify({email,token,t:Date.now()}))}catch(x){}location.reload()};m.append(b)}
 $("apiurl").value=API;
@@ -2426,7 +2437,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, la app se recarga sola (GitHub guarda la página hasta 10 minutos) */
-const APP_VER="20261202190000";
+const APP_VER="20261202191500";
 (async()=>{try{if(!location.protocol.startsWith("http"))return;const base=location.pathname.replace(/cuartos\/?.*$/,"");
   const v=(await fetch(base+"version.txt?x="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
   if(v&&v!==APP_VER&&sessionStorage.getItem("alas-recarga")!==v){sessionStorage.setItem("alas-recarga",v);try{if(typeof pasarSesion==="function")pasarSesion()}catch(e){}
