@@ -406,7 +406,7 @@ function addM(d,n){const t=new Date(d.getFullYear(),d.getMonth()+n,1);const last
 function fullM(a,b){let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(addM(a,m)>b)m--;return m}
 const dias=(a,b)=>Math.round((b-a)/864e5);
 // Cambios de fechas por fiestas (igual que en Internos): diciembre 2026, del 6 (semana preparatoria) al 20 salen el 13; del 21 en adelante no salen
-const AJUSTES_SAL=[{y:2026,m:11,desde:6,hasta:20,dia:13},{y:2026,m:11,desde:21,hasta:31,dia:0}];
+const AJUSTES_SAL=[{y:2026,m:11,desde:1,hasta:20,dia:13},{y:2026,m:11,desde:21,hasta:31,dia:0}];
 function ajustarSal(d){for(const a of AJUSTES_SAL)if(d.getFullYear()===a.y&&d.getMonth()===a.m&&d.getDate()>=a.desde&&d.getDate()<=a.hasta)return a.dia?new Date(a.y,a.m,a.dia):null;return d}
 // ¿Está de salida hoy? (misma cuenta que la app de Internos)
 function salidaHoy(o){
@@ -946,7 +946,7 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.add
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, la app se recarga sola (GitHub guarda la página hasta 10 minutos) */
-const APP_VER="20261130113500";
+const APP_VER="20261204173000";
 (async()=>{try{if(!location.protocol.startsWith("http"))return;const base=location.pathname.replace(/cuartos\/?.*$/,"");
   const v=(await fetch(base+"version.txt?x="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
   if(v&&v!==APP_VER&&sessionStorage.getItem("alas-recarga")!==v){sessionStorage.setItem("alas-recarga",v);try{if(typeof pasarSesion==="function")pasarSesion()}catch(e){}

@@ -1071,7 +1071,7 @@ function fullM(a,b){let m=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.ge
 function span(a,b){const m=fullM(a,b),d=days(addM(a,m),b);return m+(m===1?" mes, ":" meses, ")+d+(d===1?" día":" días")}
 const fd=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
 // Cambios de fechas por fiestas: diciembre 2026, visita el 13: los que salen desde la semana preparatoria (del 6) hasta el 20 salen todos el 13; del 21 en adelante no salen ese mes
-const AJUSTES_SAL=[{y:2026,m:11,desde:6,hasta:20,dia:13},{y:2026,m:11,desde:21,hasta:31,dia:0}];
+const AJUSTES_SAL=[{y:2026,m:11,desde:1,hasta:20,dia:13},{y:2026,m:11,desde:21,hasta:31,dia:0}];
 function ajustarSal(d){for(const a of AJUSTES_SAL)if(d.getFullYear()===a.y&&d.getMonth()===a.m&&d.getDate()>=a.desde&&d.getDate()<=a.hasta)return a.dia?new Date(a.y,a.m,a.dia):null;return d}
 function planSalidas(ing,fin){const out=[];for(let n=1;;n++){const d0=addM(ing,PRIMERA+n-1);if(d0>=fin)break;const d=ajustarSal(d0);if(!d)continue;
   out.push({n,d,v:new Date(d.getFullYear(),d.getMonth(),d.getDate()+DIAS_SAL(n))})}return out}
@@ -2437,7 +2437,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 </script>
 <script>
 /* Actualización automática: si hay una versión nueva publicada, la app se recarga sola (GitHub guarda la página hasta 10 minutos) */
-const APP_VER="20261202191500";
+const APP_VER="20261204173000";
 (async()=>{try{if(!location.protocol.startsWith("http"))return;const base=location.pathname.replace(/cuartos\/?.*$/,"");
   const v=(await fetch(base+"version.txt?x="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"")).trim();
   if(v&&v!==APP_VER&&sessionStorage.getItem("alas-recarga")!==v){sessionStorage.setItem("alas-recarga",v);try{if(typeof pasarSesion==="function")pasarSesion()}catch(e){}
